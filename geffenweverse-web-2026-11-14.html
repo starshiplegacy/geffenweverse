@@ -212,7 +212,23 @@ a.usr:hover{background:#ffffff0a}.faq details{border-bottom:1px solid var(--line
 
 /* ===== GEFFEN ACCOUNT: diseño original recuperado ===== */
 .ga-welcome{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:center}
-.ga-page{background:#f5f6f8;color:#14181d;min-height:100vh;display:flex;flex-direction:column;font-family:"Trebuchet MS","Segoe UI",Arial,sans-serif}
+.ga-page{position:relative;background:#f5f6f8;color:#14181d;min-height:100vh;display:flex;flex-direction:column;font-family:"Trebuchet MS","Segoe UI",Arial,sans-serif}
+ .ga-theme-toggle{position:absolute;z-index:5;top:18px;right:20px;min-height:40px;padding:0 15px;border:1px solid #dfe3e8;border-radius:999px;background:#fff;color:#14181d;font:700 12px inherit;cursor:pointer}
+ .ga-entry-btn{min-height:54px;font-size:15px}
+ .ga-register-btn{background:#1a5fb4;border-color:#1a5fb4;color:#fff}
+ .ga-register-btn:hover{background:#154e94;border-color:#154e94}
+ html[data-theme="dark"] .ga-page{background:#10151c;color:#eef2f7}
+ html[data-theme="dark"] .ga-card{background:#1b2430;box-shadow:0 8px 32px #0006}
+ html[data-theme="dark"] .ga-brand .ga-rest,html[data-theme="dark"] .ga-headline,html[data-theme="dark"] .ga-card-foot a{color:#eef2f7}
+ html[data-theme="dark"] .ga-sub,html[data-theme="dark"] .ga-card-foot,html[data-theme="dark"] .ga-note,html[data-theme="dark"] .ga-footer{color:#aeb9c7}
+ html[data-theme="dark"] .ga-btn,html[data-theme="dark"] .ga-theme-toggle{background:#263241;color:#eef2f7;border-color:#465365}
+ html[data-theme="dark"] .ga-field label,html[data-theme="dark"] .ga-gender legend{color:#dbe4ee}
+ html[data-theme="dark"] .ga-field input{background:#111a24;color:#eef2f7;border-color:#465365}
+ html[data-theme="dark"] .ga-field input:focus{background:#172333}
+ html[data-theme="dark"] .ga-gender-option{background:#111a24;color:#eef2f7;border-color:#465365}
+ html[data-theme="dark"] .ga-footer{border-color:#354152}
+ html[data-theme="dark"] .ga-footer nav a,html[data-theme="dark"] .ga-link,html[data-theme="dark"] .ga-back{color:#c6d2df}
+ html[data-theme="dark"] .ga-language{background:#263241;color:#eef2f7;border-color:#465365}
 .ga-main{flex:1;display:flex;align-items:center;justify-content:center;padding:32px 16px}
 .ga-card{width:100%;max-width:680px;background:#fff;border-radius:18px;box-shadow:0 6px 28px rgba(20,24,29,.09);padding:44px 48px 40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:center}
 .ga-brand{font-size:21px;font-weight:700;letter-spacing:-.4px;margin-bottom:34px}
@@ -830,6 +846,22 @@ function insigniasMarkup(badges = currentBadges) {
   if (keys.has('geffen_whitelist_full')) html += '<span class="gw-badge gw-badge-purple" role="img" aria-label="Acceso completo por lista blanca" title="Acceso completo · Lista blanca de GeffenWeverse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5c0 4.5-3 7.5-7 10-4-2.5-7-5.5-7-10V6l7-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg></span>';
   return html + '</span>';
 }
+
+/* Cierre local por inactividad: diez minutos sin actividad en STARSHIP/GeffenWeverse. */
+const GW_IDLE_TIMEOUT = 10 * 60 * 1000;
+const GW_IDLE_KEY = 'gw-last-activity';
+let gwIdleTimer = null, gwIdleSigningOut = false;
+function gwIdleLastActivity(){try{return Number(localStorage.getItem(GW_IDLE_KEY))||0;}catch(_){return 0;}}
+function gwScheduleIdleCheck(){clearTimeout(gwIdleTimer);if(!currentUser||gwIdleSigningOut)return;const last=gwIdleLastActivity()||Date.now();gwIdleTimer=setTimeout(gwExpireIdleSession,Math.max(0,GW_IDLE_TIMEOUT-(Date.now()-last)));}
+function gwTouchActivity(){if(!currentUser||gwIdleSigningOut)return;try{localStorage.setItem(GW_IDLE_KEY,String(Date.now()));}catch(_){}gwScheduleIdleCheck();}
+function gwStartInactivityGuard(){if(!currentUser)return;if(!gwIdleLastActivity()){try{localStorage.setItem(GW_IDLE_KEY,String(Date.now()));}catch(_){}}gwScheduleIdleCheck();}
+function gwStopInactivityGuard(){clearTimeout(gwIdleTimer);gwIdleTimer=null;gwIdleSigningOut=false;}
+async function gwExpireIdleSession(){if(!currentUser||gwIdleSigningOut)return;if(Date.now()-(gwIdleLastActivity()||0)<GW_IDLE_TIMEOUT){gwScheduleIdleCheck();return;}gwIdleSigningOut=true;const {error}=await supabaseClient.auth.signOut({scope:'local'});if(error){gwIdleSigningOut=false;toast('No se pudo cerrar la sesión automáticamente. Comprueba tu conexión.');gwScheduleIdleCheck();return;}try{localStorage.removeItem(GW_IDLE_KEY);}catch(_){}toast('Sesión cerrada por 10 minutos de inactividad. Inicia sesión nuevamente.');}
+['pointerdown','keydown','touchstart','click','scroll','wheel'].forEach(type=>window.addEventListener(type,gwTouchActivity,{passive:true,capture:true}));
+window.addEventListener('message',event=>{if(event.origin===location.origin&&event.data?.type==='STARSHIP_USER_ACTIVITY')gwTouchActivity();});
+window.addEventListener('storage',event=>{if(event.key===GW_IDLE_KEY)gwScheduleIdleCheck();});
+window.addEventListener('pageshow',()=>gwScheduleIdleCheck());
+
 const Auth = {
   redirectUrl() { if (location.protocol === 'file:') throw new Error('Abre GeffenWeverse desde una dirección web (localhost o HTTPS) para usar la autenticación.'); return location.origin + location.pathname; },
   mensajeError(error) {
@@ -844,7 +876,8 @@ const Auth = {
   },
   async sync(session,event='INITIAL_SESSION') {
     currentUser=session?.user||null; currentProfile=null; currentBadges=[]; isGeffenAdmin=false; isGeffenWhitelisted=false;
-    if(!currentUser) avisos=[];
+    if(!currentUser) { avisos=[]; gwStopInactivityGuard(); }
+    else gwStartInactivityGuard();
     if(currentUser) {
       const {data,error}=await supabaseClient.from('profiles').select('id, username, display_name, bio, avatar_url, banner_url, social_links, rol, created_at, username_changed_at, display_name_changed_at').eq('id',currentUser.id).maybeSingle();
       if(error) console.error('No se pudo cargar el perfil:',error);
@@ -898,9 +931,13 @@ const Auth = {
     try {
       const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{display_name:displayName,gender},emailRedirectTo:this.redirectUrl()}});
       if(error) throw error;
+      if(data.user && Array.isArray(data.user.identities) && data.user.identities.length===0) { toast('Este correo ya tiene una cuenta. Inicia sesión.'); location.hash='#login'; return; }
       if(data.session) await this.sync(data.session,'SIGNED_IN');
       else { toast('Cuenta creada. Revisa tu correo y confirma la dirección antes de iniciar sesión.'); location.hash='#login'; }
-    } catch(error){toast(this.mensajeError(error));}
+    } catch(error){
+      if(/user already registered|already registered/i.test(error?.message||'')){toast('Este correo ya tiene una cuenta. Inicia sesión.');location.hash='#login';}
+      else toast(this.mensajeError(error));
+    }
     finally{submit.disabled=false;submit.textContent='Crear cuenta';}
   },
   async recover(form) {
@@ -1415,7 +1452,7 @@ function auth(modo) {
   const reg=modo==='registro',recovery=modo==='recuperar',reset=modo==='restablecer';
   const login=modo==='login';
   const brand='<div class="ga-brand"><span class="ga-mark">geffen</span> <span class="ga-rest">account</span></div>';
-  const back='<button type="button" class="ga-back" data-ga-view="welcome">Volver</button>';
+  const back=(reg||recovery||reset)?'<button type="button" class="ga-back" data-ga-route="login">Volver a Login</button>':'<button type="button" class="ga-back" data-ga-view="welcome">Volver</button>';
   let form='';
   if(reg) form=`<form class="ga-fields" data-auth-form="registro">
     <div class="ga-field"><label for="ga-reg-name">Nombre</label><input id="ga-reg-name" name="display_name" autocomplete="name" maxlength="80" placeholder="Tu nombre" required></div>
@@ -1448,13 +1485,13 @@ function auth(modo) {
   const title=reg?'Registro de cuenta':recovery?'Recupera tu cuenta':reset?'Crea una nueva contraseña':'Iniciar sesión';
   const intro=reg?'¡Disfruta todos los servicios de Geffen con un solo registro!':recovery?'Te enviaremos un enlace para recuperar el acceso a tu cuenta.':reset?'Elige una contraseña segura de al menos 8 caracteres.':'Introduce tu correo y tu contraseña para entrar en tu cuenta.';
   const welcome=login?`<section class="ga-welcome" id="ga-welcome">
-    <div><div class="ga-brand"><span class="ga-mark">geffen</span> <span class="ga-rest">account</span></div><h1 class="ga-headline">¡Disfruta todos los servicios de Geffen con un solo registro!</h1></div>
-    <div class="ga-actions">
-      <button class="ga-btn" type="button" data-ga-view="email"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 7 10-7"/></svg>Continuar con email</button>
-      <button class="ga-btn" type="button" data-ga-route="registro"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M19 8v6M16 11h6"/></svg>Registro de cuenta</button>
-    </div>
-    <div class="ga-card-foot">¿Es tu primera vez en Geffen? <a href="#registro">Registro de cuenta</a></div>
-  </section>`: '';
+     <div><div class="ga-brand"><span class="ga-mark">geffen</span> <span class="ga-rest">account</span></div><h1 class="ga-headline">Accede a tu cuenta o crea una nueva.</h1><p class="ga-sub">Un solo acceso para los servicios de STARSHIP y GeffenWeverse.</p></div>
+     <div class="ga-actions">
+       <button class="ga-btn ga-entry-btn" type="button" data-ga-view="email">Login</button>
+       <button class="ga-btn ga-entry-btn ga-register-btn" type="button" data-ga-route="registro">Register</button>
+     </div>
+     <div class="ga-card-foot">Protegemos tu cuenta y mantenemos tu sesión activa mientras uses el sitio.</div>
+   </section>`: '';
   const isWelcome=login;
   const left=(reg||recovery||reset)?`<div><div class="ga-brand"><span class="ga-mark">geffen</span> <span class="ga-rest">account</span></div><h1 class="ga-headline">${title}</h1><p class="ga-sub" style="margin-top:12px">${intro}</p></div>`:`<div><div class="ga-brand"><span class="ga-mark">geffen</span> <span class="ga-rest">account</span></div><h1 class="ga-headline">${title}</h1><p class="ga-sub" style="margin-top:12px">${intro}</p></div>`;
   const formSection=`<section class="ga-form" id="ga-form" ${isWelcome?'hidden':''}>
@@ -1462,7 +1499,8 @@ function auth(modo) {
     <div>${form}${back}</div>
   </section>`;
   const footer=`<footer class="ga-footer"><nav><a href="#login">Términos y condiciones</a><a href="#login">Política de privacidad</a><a href="#login">Política de cookies</a><a href="#login">Anuncios</a></nav><span class="ga-language">◎ &nbsp; Español (latino) &nbsp;⌄</span></footer>`;
-  return `<div class="ga-page"><main class="ga-main"><div class="ga-card">${welcome}${formSection}</div></main>${footer}</div>`;
+  const themeLabel=document.documentElement.dataset.theme==='dark'?'☀️ Tema claro':'🌙 Tema oscuro';
+  return `<div class="ga-page"><button class="ga-theme-toggle" type="button" data-ga-theme-toggle aria-label="Cambiar tema">${themeLabel}</button><main class="ga-main"><div class="ga-card">${welcome}${formSection}</div></main>${footer}</div>`;
 }
 /* ===== 9. ROUTER ===== */
 
@@ -1677,7 +1715,7 @@ function render() {
   const publicRoutes = ['login', 'registro', 'recuperar'];
   if (!currentUser && r.startsWith('@')) { try { localStorage.setItem('gw_pending_profile_route',r); } catch {} location.hash='#login'; return; }
   if (!currentUser && !publicRoutes.includes(r)) { if (r !== 'login') location.hash = '#login'; else $('#app').innerHTML = pages.login(); return; }
-  if (currentUser && ['login', 'registro', 'recuperar'].includes(r)) { const pending=localStorage.getItem('gw_pending_profile_route'); if(pending){localStorage.removeItem('gw_pending_profile_route');location.hash=pending;} else location.hash = '#inicio'; return; }
+  if (currentUser && (['login', 'registro', 'recuperar'].includes(r) || requestedRoute==='Login_Register' || requestedRoute==='login_register')) { const pending=localStorage.getItem('gw_pending_profile_route'); if(pending){localStorage.removeItem('gw_pending_profile_route');location.hash=pending;} else location.hash = '#WeverseHome'; return; }
   const page = pages[r] || (r.startsWith('collection-') ? () => gwPublicCollectionPage(r.slice(11)) : r.startsWith('fanclub-') ? () => gwFanclubDetailPage(r.slice(8)) : r.startsWith('solicitar-mensaje-') ? () => messageRequestPage(r.slice(18)) : r.startsWith('chat-') ? () => chatPage(r.slice(5)) : r.startsWith('@') ? () => userPage('handle-'+r.slice(1)) : r.startsWith('usuario-') ? () => userPage(r.slice(8)) : r.startsWith('wiki-') ? () => wiki(r.slice(5)) : r.startsWith('merch-') ? () => merchPage(r.slice(6)) : pages.inicio);
   const appRoot = $('#app');
   appRoot.innerHTML = page();
@@ -1965,6 +2003,8 @@ document.addEventListener('submit', e => {
   if(mode==='login') Auth.login(form); else if(mode==='registro') Auth.register(form); else if(mode==='recuperar') Auth.recover(form); else if(mode==='restablecer') Auth.updatePassword(form);
 });
 document.addEventListener('click', e => {
+  const themeButton=e.target.closest('[data-ga-theme-toggle]');
+  if(themeButton){themeMode=document.documentElement.dataset.theme==='dark'?'light':'dark';store.set('gw-theme',themeMode);applyTheme(themeMode);themeButton.textContent=themeMode==='dark'?'☀️ Tema claro':'🌙 Tema oscuro';themeButton.setAttribute('aria-label',themeMode==='dark'?'Cambiar a tema claro':'Cambiar a tema oscuro');return;}
   const view=e.target.closest('[data-ga-view]');
   if(view){e.preventDefault();const welcome=$('#ga-welcome'),form=$('#ga-form');if(welcome)welcome.hidden=view.dataset.gaView!=='welcome';if(form)form.hidden=view.dataset.gaView!=='email';if(view.dataset.gaView==='email'){const input=$('#ga-login-email');if(input)input.focus();}return;}
   const route=e.target.closest('[data-ga-route]');

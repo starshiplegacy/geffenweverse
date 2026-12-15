@@ -53,6 +53,8 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:900px;display:flex;justify-content:space-around;align-items:center;
  background:var(--bg);border-top:1px solid var(--line);padding:9px 0 calc(9px + env(safe-area-inset-bottom,0px));z-index:5}
 .nav a{color:var(--mu)}.nav a.on{color:#22c55e}
+#app.gw-has-bottom-nav{padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))}
+#app .gw-fallback-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:50;width:100%;max-width:900px}
 .nav .mid{border:1px solid #52525b;border-radius:50%;padding:6px;margin-top:-16px;background:var(--bg);color:var(--tx)}
 .home-wrap{min-height:100vh;display:flex;flex-direction:column;padding-bottom:90px}
 .home-empty{flex:1;padding:18px 12px}
@@ -1677,7 +1679,13 @@ function render() {
   if (!currentUser && !publicRoutes.includes(r)) { if (r !== 'login') location.hash = '#login'; else $('#app').innerHTML = pages.login(); return; }
   if (currentUser && ['login', 'registro', 'recuperar'].includes(r)) { const pending=localStorage.getItem('gw_pending_profile_route'); if(pending){localStorage.removeItem('gw_pending_profile_route');location.hash=pending;} else location.hash = '#inicio'; return; }
   const page = pages[r] || (r.startsWith('collection-') ? () => gwPublicCollectionPage(r.slice(11)) : r.startsWith('fanclub-') ? () => gwFanclubDetailPage(r.slice(8)) : r.startsWith('solicitar-mensaje-') ? () => messageRequestPage(r.slice(18)) : r.startsWith('chat-') ? () => chatPage(r.slice(5)) : r.startsWith('@') ? () => userPage('handle-'+r.slice(1)) : r.startsWith('usuario-') ? () => userPage(r.slice(8)) : r.startsWith('wiki-') ? () => wiki(r.slice(5)) : r.startsWith('merch-') ? () => merchPage(r.slice(6)) : pages.inicio);
-  $('#app').innerHTML = page();
+  const appRoot = $('#app');
+  appRoot.innerHTML = page();
+  appRoot.classList.toggle('gw-has-bottom-nav', !publicRoutes.includes(r));
+  if (!publicRoutes.includes(r) && !appRoot.querySelector('nav[aria-label="Principal"]')) {
+    const activeNav = r === 'inicio' ? 'inicio' : r === 'perfil' ? 'perfil' : r === 'shorts' ? 'shorts' : r.startsWith('comunidad') || r.startsWith('chat-') ? 'comunidad' : '';
+    appRoot.insertAdjacentHTML('beforeend', nav(activeNav).replace('<nav class="nav"', '<nav class="nav gw-fallback-nav"'));
+  }
   applyPrefs();
   if (r === 'admin') { adminLoadStats(); adminLoadUsers(); }
   if (r === 'feed' || r === 'explorar') loadCommunityFeed();

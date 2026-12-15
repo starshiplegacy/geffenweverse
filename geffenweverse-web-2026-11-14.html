@@ -1709,19 +1709,21 @@ document.addEventListener('change',async e=>{if(e.target.id==='gw-group-policy')
 document.addEventListener('submit',async e=>{const req=e.target.closest('#gw-message-request-form');if(req){e.preventDefault();const {error}=await supabaseClient.rpc('create_message_request',{p_recipient_id:req.dataset.recipient,p_initial_message:document.getElementById('gw-request-message').value.trim()});if(error)toast(error.message);else{toast('Solicitud enviada.');location.hash='#comunidad-solicitudes';}return;}const group=e.target.closest('#gw-create-group-form');if(group){e.preventDefault();const invitees=[...group.querySelectorAll('[name="gw-invitee"]:checked')].map(x=>x.value),{data,error}=await supabaseClient.rpc('create_chat_group',{p_title:document.getElementById('gw-group-title').value.trim(),p_invitee_ids:invitees});if(error)toast(error.message);else{toast('Grupo creado; invitaciones enviadas.');location.hash='#chat-'+data;}return;}const form=e.target.closest('#gw-chat-compose-form');if(form){e.preventDefault();const body=document.getElementById('gw-chat-body').value.trim();if(!body)return;const {error}=await supabaseClient.from('messages').insert({conversation_id:form.dataset.conversation,sender_id:currentUser.id,message_type:form.dataset.announcement==='true'&&form.dataset.owner==='true'?'announcement':'message',body});if(error)toast(error.message);else{document.getElementById('gw-chat-body').value='';await loadChatPage(form.dataset.conversation);}return;}});
 
 function render() {
-  const r = location.hash.slice(1) || 'inicio';
+  const rawRoute = location.hash.slice(1) || 'inicio';
+  const routeAliases = { WeverseHome: 'inicio', WeversePost: 'feed', GeffenWeProfile: 'perfil', recovery: 'recuperar', NewPassword: 'restablecer', Login_Register: 'login' };
+  const r = routeAliases[rawRoute] || rawRoute;
   if(!r.startsWith('chat-')&&gwChatRealtime){supabaseClient.removeChannel(gwChatRealtime);gwChatRealtime=null;}
   if(r!=='comunidad-solicitudes'&&gwRequestsRealtime){supabaseClient.removeChannel(gwRequestsRealtime);gwRequestsRealtime=null;}
-  if (!authReady) { $('#app').innerHTML = '<div class="auth-loading">Conectando de forma segura con GeffenWeverse…</div>'; return; }
+  if (!authReady) { const loadingRoot=$('#app'); loadingRoot.innerHTML='<div class="auth-loading">Conectando de forma segura con GeffenWeverse…</div>'; loadingRoot.classList.add('gw-has-bottom-nav'); if(!loadingRoot.querySelector('nav[aria-label="Principal"]')) loadingRoot.insertAdjacentHTML('beforeend',nav('')); return; }
   const publicRoutes = ['login', 'registro', 'recuperar'];
   if (!currentUser && r.startsWith('@')) { try { localStorage.setItem('gw_pending_profile_route',r); } catch {} location.hash='#login'; return; }
   if (!currentUser && !publicRoutes.includes(r)) { if (r !== 'login') location.hash = '#login'; else $('#app').innerHTML = pages.login(); return; }
-  if (currentUser && (['login', 'registro', 'recuperar'].includes(r) || requestedRoute==='Login_Register' || requestedRoute==='login_register')) { const pending=localStorage.getItem('gw_pending_profile_route'); if(pending){localStorage.removeItem('gw_pending_profile_route');location.hash=pending;} else location.hash = '#WeverseHome'; return; }
+  if (currentUser && ['login', 'registro', 'recuperar'].includes(r)) { const pending=localStorage.getItem('gw_pending_profile_route'); if(pending){localStorage.removeItem('gw_pending_profile_route');location.hash=pending;} else location.hash = '#WeverseHome'; return; }
   const page = pages[r] || (r.startsWith('collection-') ? () => gwPublicCollectionPage(r.slice(11)) : r.startsWith('fanclub-') ? () => gwFanclubDetailPage(r.slice(8)) : r.startsWith('solicitar-mensaje-') ? () => messageRequestPage(r.slice(18)) : r.startsWith('chat-') ? () => chatPage(r.slice(5)) : r.startsWith('@') ? () => userPage('handle-'+r.slice(1)) : r.startsWith('usuario-') ? () => userPage(r.slice(8)) : r.startsWith('wiki-') ? () => wiki(r.slice(5)) : r.startsWith('merch-') ? () => merchPage(r.slice(6)) : pages.inicio);
   const appRoot = $('#app');
   appRoot.innerHTML = page();
-  appRoot.classList.toggle('gw-has-bottom-nav', !publicRoutes.includes(r));
-  if (!publicRoutes.includes(r) && !appRoot.querySelector('nav[aria-label="Principal"]')) {
+  appRoot.classList.add('gw-has-bottom-nav');
+  if (!appRoot.querySelector('nav[aria-label="Principal"]')) {
     const activeNav = r === 'inicio' ? 'inicio' : r === 'perfil' ? 'perfil' : r === 'shorts' ? 'shorts' : r.startsWith('comunidad') || r.startsWith('chat-') ? 'comunidad' : '';
     appRoot.insertAdjacentHTML('beforeend', nav(activeNav).replace('<nav class="nav"', '<nav class="nav gw-fallback-nav"'));
   }

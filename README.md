@@ -1,52 +1,25 @@
-# GeffenWeverse
+# GeffenWeverse — legacy compatibility repository
 
-GeffenWeverse es una plataforma de comunidad y fans dentro del ecosistema Starship Legacy.
+The active GeffenWeverse application is maintained in the STARSHIP LEGACY platform repository:
 
-## Fuente oficial de la interfaz
+- Canonical source: `starshiplegacy/starship-legacy-platform/apps/public/geffenweverse/index.html`
+- Official entry point: [https://starship-ent.org/#WeverseHome](https://starship-ent.org/#WeverseHome)
 
-La versión de referencia aprobada es:
+This repository is retained as a historical archive for the earlier standalone HTML implementation, its extension script, documentation, and Supabase migrations. Those archived files are not a second active application and must not receive new product features.
 
-- **Actual:** [`geffenweverse-web-2026-11-14.html`](./geffenweverse-web-2026-11-14.html)
-- **Respaldo anterior:** [`geffenweverse-web.html`](./geffenweverse-web.html) — conservar; no usar como base para nuevas integraciones.
+## Entry point
 
-La interfaz actual es una aplicación HTML/CSS/JavaScript de archivo único. Mantener su diseño y comportamiento visual mientras se conecta progresivamente con el backend.
+`index.html` is a compatibility redirect to the canonical application. Legacy URLs should route users to the official STARSHIP ENT portal rather than launching an independent GeffenWeverse copy.
 
-## Estructura del repositorio
+## Archived material
 
-```
-.
-├── geffenweverse-web-2026-11-14.html  # interfaz oficial de referencia
-├── geffenweverse-web.html             # versión anterior conservada
-├── README.md
-├── docs/
-│   └── INTEGRATION_MATRIX.md           # estado por pantalla y plan de integración
-└── supabase/
-    └── migrations/                     # SQL versionado
-```
+- `geffenweverse-web-2026-11-14.html` — previous standalone interface.
+- `geffenweverse-web.html` — older interface snapshot.
+- `gw-extensions.js` — historical theme and order extension.
+- `supabase/migrations/` and `docs/` — retained migration and integration history.
 
-## Estado actual
+Do not delete or re-run archived migrations as part of this redirect. Reconcile any future schema work against the active platform database first.
 
-- El HTML oficial está versionado en GitHub.
-- La interfaz todavía contiene datos de ejemplo y acciones simuladas.
-- Supabase contiene el esquema principal y políticas RLS; la interfaz aún no está conectada a un cliente Supabase.
-- No hay Edge Functions desplegadas en el proyecto consultado.
-- No se ha establecido todavía un proveedor de hosting ni una configuración de despliegue dentro de este repositorio.
+## Change policy
 
-Consulta la [matriz de integración](./docs/INTEGRATION_MATRIX.md) para ver cada pantalla, sus tablas, operaciones y pendientes.
-
-## Supabase y seguridad
-
-- Mantener RLS habilitado en las tablas expuestas.
-- Usar solo una clave publishable en el frontend.
-- No guardar `service_role`, claves secretas de pago, contraseñas ni tokens privados en GitHub o en el HTML.
-- Mantener `digital_codes` sin acceso desde el cliente; el canje debe validarse del lado servidor.
-- Los pagos deben verificarse del lado servidor antes de cambiar el estado de un pedido.
-- No volver a ejecutar migraciones existentes sin reconciliar primero los archivos SQL con el historial real del proyecto.
-
-## Desarrollo y despliegue
-
-El HTML puede abrirse directamente en un navegador para una revisión visual. Para producción, primero se debe definir el proveedor de hosting, la ruta de entrada y la configuración pública de Supabase. No se debe publicar como “integrado” hasta probar autenticación, políticas, almacenamiento y flujos de datos reales.
-
-## Historial y cambios
-
-Mantener la versión anterior como respaldo. Los cambios de integración deben documentarse y realizarse en commits pequeños, verificables y reversibles.
+New navigation, screens, memberships, messaging, themes, and payment integrations belong in the canonical platform application. Keep this repository as a compatibility/archive surface so users do not encounter two independently evolving GeffenWeverse versions.
